@@ -32,7 +32,7 @@ export function tonalButtonClasses({
   className?: string;
 } = {}) {
   return cn(
-    "inline-flex items-center justify-center gap-2 font-medium leading-none tracking-[-0.01em] cursor-pointer select-none",
+    "inline-flex items-center justify-center gap-2 font-medium tracking-[-0.01em] cursor-pointer select-none",
     "rounded-[var(--t-radius-btn)] transition-all duration-200 [transition-timing-function:var(--t-ease)] active:scale-[0.98]",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--t-blue)] disabled:opacity-50 disabled:pointer-events-none",
     sizeStyles[size],
