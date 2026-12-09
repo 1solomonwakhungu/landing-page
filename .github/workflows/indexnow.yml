@@ -14,6 +14,8 @@ jobs:
   indexnow:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+
       - name: Wait for Vercel deployment
         if: github.event_name == 'push'
         run: sleep 75
@@ -21,17 +23,39 @@ jobs:
       - name: Submit all sitemaps in sitemap-index.xml to IndexNow
         env:
           SITEMAP_INDEX_URL: https://harlo.dev/sitemap-index.xml
+          LOCAL_SITEMAP_INDEX: public/sitemap-index.xml
           INDEXNOW_KEY: fcf9ec5a77e9058c6aeb871432ab03e8
         run: |
           node --input-type=module -e '
+            import fs from "node:fs";
+
             const indexUrl = process.env.SITEMAP_INDEX_URL;
+            const localIndexPath = process.env.LOCAL_SITEMAP_INDEX;
             const key = process.env.INDEXNOW_KEY;
 
-            const idxRes = await fetch(indexUrl);
-            if (!idxRes.ok) throw new Error(`Failed to fetch ${indexUrl}: HTTP ${idxRes.status}`);
-            const idxXml = await idxRes.text();
+            let idxXml;
+            try {
+              const idxRes = await fetch(indexUrl);
+              if (idxRes.ok) {
+                const candidate = await idxRes.text();
+                if (candidate.includes("<sitemapindex")) {
+                  idxXml = candidate;
+                } else {
+                  console.log(`::warning::${indexUrl} did not return a sitemapindex; falling back to ${localIndexPath}`);
+                }
+              } else {
+                console.log(`::warning::Failed to fetch ${indexUrl} (HTTP ${idxRes.status}); falling back to ${localIndexPath}`);
+              }
+            } catch (err) {
+              console.log(`::warning::Error fetching ${indexUrl} (${err.message}); falling back to ${localIndexPath}`);
+            }
+
+            if (!idxXml) {
+              idxXml = fs.readFileSync(localIndexPath, "utf8");
+            }
+
             const sitemapUrls = [...idxXml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]);
-            if (sitemapUrls.length === 0) throw new Error(`No sitemaps found in ${indexUrl}`);
+            if (sitemapUrls.length === 0) throw new Error("No sitemaps found in sitemap-index.xml");
 
             let submitted = 0;
             let failures = 0;
